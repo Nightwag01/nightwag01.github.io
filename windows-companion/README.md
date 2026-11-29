@@ -39,10 +39,10 @@ A permission-first Windows 11 desktop companion for WonderHub. This is a separat
    ```
 
 5. Copy `.env.example` to `.env` and add your Picovoice access key.
-6. To use the exact phrase **Hey JARVIS**, open the [Picovoice Console](https://console.picovoice.ai/), create a Porcupine wake word using the phrase `Hey JARVIS`, choose **Windows** as the platform and **English** as the language, then download the `.ppn` model. Save it somewhere on your PC and set `HEY_JARVIS_MODEL_PATH` in `.env` to its full path, for example `C:\\Users\\YourName\\Downloads\\Hey-Jarvis_en_windows.ppn`. Leave this setting blank to use the built-in single-word `Jarvis` keyword.
+6. To use the exact phrase **Hey JARVIS**, open the [Picovoice Console](https://console.picovoice.ai/), create a Porcupine wake word using the phrase `Hey JARVIS`, choose **Windows** as the platform and **English** as the language, then download the `.ppn` model. Save it somewhere on your PC and set `HEY_JARVIS_MODEL_PATH` in `.env` to its full path, for example `C:\Users\YourName\Downloads\Hey-Jarvis_en_windows.ppn`. Leave this setting blank to use the built-in single-word `Jarvis` keyword.
 7. Optionally add your ElevenLabs API key to `.env` to enable natural voice responses. Set `ELEVENLABS_VOICE_ID` to a voice ID from your ElevenLabs account, or keep the example default.
 8. Do not commit `.env`, `.ppn` files, or share your API keys.
-8. Start the app:
+9. Start the app:
 
    ```powershell
    python app.py
