@@ -203,15 +203,28 @@ class JarvisApp:
         try:
             import numpy as np
             import pyaudio
+            import requests
             import openwakeword
             from openwakeword.model import Model
-            from openwakeword.utils import download_models
 
-            # Windows uses ONNX Runtime; the current openWakeWord Windows
-            # installation does not include the LiteRT/TFLite runtime.
-            # Download the official ONNX wake-word and shared feature models.
-            download_models(model_names=["hey_jarvis"])
+            # Windows uses ONNX Runtime rather than the LiteRT/TFLite runtime.
+            # Download only the ONNX model files. This also handles upgrades
+            # where older TFLite files already exist in openWakeWord's folder.
             model_dir = Path(openwakeword.__file__).resolve().parent / "resources" / "models"
+            model_dir.mkdir(parents=True, exist_ok=True)
+            model_sources = list(openwakeword.FEATURE_MODELS.values())
+            if not self.wake_model_path:
+                model_sources.append(openwakeword.MODELS["hey_jarvis"])
+            for model_info in model_sources:
+                model_url = model_info["download_url"].replace(".tflite", ".onnx")
+                target_path = model_dir / Path(model_url).name
+                if not target_path.is_file():
+                    response = requests.get(model_url, timeout=(10, 60))
+                    response.raise_for_status()
+                    temporary_path = target_path.with_name(target_path.name + ".download")
+                    temporary_path.write_bytes(response.content)
+                    temporary_path.replace(target_path)
+
             model_path = self.wake_model_path or (model_dir / "hey_jarvis_v0.1.onnx")
             if not model_path.is_file():
                 raise FileNotFoundError(
