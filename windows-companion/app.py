@@ -252,7 +252,53 @@ class JarvisApp:
             self._speak_async("Understood. I did not take that action.")
 
     def _speak_async(self, text: str):
+        """Speak with ElevenLabs when configured; otherwise use local Windows TTS."""
         def speak():
+            api_key = os.getenv("ELEVENLABS_API_KEY", "").strip()
+            voice_id = os.getenv(
+                "ELEVENLABS_VOICE_ID", "JBFqnCBsd6RMkjVDRZzb"
+            ).strip()
+            if api_key:
+                audio_path = None
+                try:
+                    import requests
+                    import winsound
+                    import tempfile
+
+                    response = requests.post(
+                        f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}",
+                        params={"output_format": "wav_44100"},
+                        headers={
+                            "xi-api-key": api_key,
+                            "Content-Type": "application/json",
+                            "Accept": "audio/wav",
+                        },
+                        json={
+                            "text": text,
+                            "model_id": "eleven_turbo_v2_5",
+                        },
+                        timeout=(10, 45),
+                    )
+                    response.raise_for_status()
+                    with tempfile.NamedTemporaryFile(
+                        suffix=".wav", delete=False
+                    ) as audio_file:
+                        audio_file.write(response.content)
+                        audio_path = audio_file.name
+                    winsound.PlaySound(audio_path, winsound.SND_FILENAME)
+                    return
+                except Exception as exc:
+                    self.events.put((
+                        "log",
+                        f"ElevenLabs speech failed; using local voice instead: {exc}"
+                    ))
+                finally:
+                    if audio_path:
+                        try:
+                            os.unlink(audio_path)
+                        except OSError:
+                            pass
+
             try:
                 import pyttsx3
                 engine = pyttsx3.init()
@@ -261,6 +307,7 @@ class JarvisApp:
                 engine.stop()
             except Exception as exc:
                 self.events.put(("log", f"Speech output unavailable: {exc}"))
+
         threading.Thread(target=speak, daemon=True).start()
 
     def close(self):
