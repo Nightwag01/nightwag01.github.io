@@ -5,7 +5,7 @@ A permission-first Windows 11 desktop companion for WonderHub. This is a separat
 ## Current starter build
 
 - Desktop control panel built with Python/Tkinter.
-- Wake-word activation through Picovoice Porcupine (built-in `jarvis` keyword).
+- Wake-word activation through Picovoice Porcupine. Uses the built-in `jarvis` keyword by default, or a custom Windows `.ppn` model for the exact phrase `Hey JARVIS`.
 - Keyboard activation: `Ctrl + Alt + J`.
 - Speech recognition through the SpeechRecognition Google recognizer (audio is sent to Google's speech service).
 - Spoken responses through ElevenLabs when `ELEVENLABS_API_KEY` is configured; otherwise local `pyttsx3` text-to-speech is used.
