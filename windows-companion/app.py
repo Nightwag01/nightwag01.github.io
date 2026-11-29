@@ -173,7 +173,7 @@ class JarvisApp:
                     if not self.active:
                         break
                     self.events.put(("log", "Wake word detected. Listening…"))
-                    self.root.after(0, lambda: self.status.configure(text="LISTENING TO COMMAND"))
+                    self.events.put(("status", "LISTENING TO COMMAND"))
                     self._capture_command()
                     if self.active:
                         self.events.put(("status", "LISTENING FOR “JARVIS”"))
