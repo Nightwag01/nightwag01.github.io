@@ -1,0 +1,277 @@
+"""WonderHub JARVIS Windows companion — permission-first starter."""
+from __future__ import annotations
+
+import os
+import queue
+import subprocess
+import threading
+import time
+import webbrowser
+from pathlib import Path
+import tkinter as tk
+from tkinter import messagebox, scrolledtext
+
+from dotenv import load_dotenv
+
+BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env")
+
+APPROVED_APPS = {
+    "notepad": ["notepad.exe"],
+    "calculator": ["calc.exe"],
+    "file explorer": ["explorer.exe"],
+    "settings": ["cmd.exe", "/c", "start", "ms-settings:"],
+}
+
+class JarvisApp:
+    def __init__(self, root: tk.Tk):
+        self.root = root
+        self.root.title("WonderHub JARVIS")
+        self.root.geometry("620x560")
+        self.root.minsize(540, 480)
+        self.root.configure(bg="#10152b")
+        self.events: queue.Queue = queue.Queue()
+        self.active = False
+        self.shutdown = threading.Event()
+        self.engine_thread: threading.Thread | None = None
+        self.hotkey_listener = None
+        self._build_ui()
+        self.root.after(150, self._poll_events)
+        self._start_hotkey()
+        self.root.protocol("WM_DELETE_WINDOW", self.close)
+        self._log("JARVIS desktop companion ready.")
+        self._log("Press Ctrl + Alt + J or enable wake-word listening.")
+        self._log("Every computer action will ask for your approval.")
+
+    def _build_ui(self):
+        tk.Label(self.root, text="✦ WONDERHUB", bg="#10152b", fg="#8ea7ff",
+                 font=("Segoe UI", 11, "bold")).pack(pady=(18, 0))
+        tk.Label(self.root, text="JARVIS", bg="#10152b", fg="white",
+                 font=("Segoe UI", 28, "bold")).pack()
+        self.status = tk.Label(self.root, text="STANDBY", bg="#10152b",
+                               fg="#aeb9d6", font=("Segoe UI", 10, "bold"))
+        self.status.pack(pady=(0, 12))
+
+        self.transcript = scrolledtext.ScrolledText(
+            self.root, height=14, bg="#19213d", fg="#edf1ff",
+            insertbackground="white", relief="flat", wrap=tk.WORD,
+            font=("Consolas", 10), padx=12, pady=10
+        )
+        self.transcript.pack(fill=tk.BOTH, expand=True, padx=22, pady=8)
+        self.transcript.configure(state=tk.DISABLED)
+
+        controls = tk.Frame(self.root, bg="#10152b")
+        controls.pack(fill=tk.X, padx=22, pady=12)
+        self.listen_btn = tk.Button(
+            controls, text="Enable voice activation", command=self.enable,
+            bg="#536dfe", fg="white", activebackground="#7186ff",
+            relief="flat", padx=14, pady=10
+        )
+        self.listen_btn.pack(side=tk.LEFT, expand=True, fill=tk.X, padx=(0, 6))
+        self.stop_btn = tk.Button(
+            controls, text="EMERGENCY STOP", command=self.emergency_stop,
+            bg="#a8324a", fg="white", activebackground="#c4475d",
+            relief="flat", padx=14, pady=10
+        )
+        self.stop_btn.pack(side=tk.LEFT, expand=True, fill=tk.X, padx=(6, 0))
+
+        tk.Label(
+            self.root,
+            text="Wake word: “Jarvis”  •  Shortcut: Ctrl + Alt + J  •  Approval required",
+            bg="#10152b", fg="#9ba8c9", font=("Segoe UI", 9)
+        ).pack(pady=(0, 16))
+
+    def _log(self, text: str):
+        self.transcript.configure(state=tk.NORMAL)
+        self.transcript.insert(tk.END, text + "\n")
+        self.transcript.see(tk.END)
+        self.transcript.configure(state=tk.DISABLED)
+
+    def _poll_events(self):
+        try:
+            while True:
+                kind, payload = self.events.get_nowait()
+                if kind == "log":
+                    self._log(payload)
+                elif kind == "status":
+                    self.status.configure(text=payload)
+                elif kind == "command":
+                    self._handle_command(payload)
+        except queue.Empty:
+            pass
+        if not self.shutdown.is_set():
+            self.root.after(150, self._poll_events)
+
+    def _start_hotkey(self):
+        try:
+            from pynput import keyboard
+            self.hotkey_listener = keyboard.GlobalHotKeys({
+                "<ctrl>+<alt>+j": self._hotkey_trigger
+            })
+            self.hotkey_listener.start()
+        except Exception as exc:
+            self._log(f"Keyboard shortcut unavailable: {exc}")
+
+    def _hotkey_trigger(self):
+        if self.active:
+            self.events.put(("log", "Shortcut activated. Listening for one command…"))
+            threading.Thread(target=self._capture_command, daemon=True).start()
+        else:
+            self.events.put(("log", "Voice activation is stopped. Enable it first."))
+
+    def enable(self):
+        if self.active:
+            self._log("Voice activation is already enabled.")
+            return
+        access_key = os.getenv("PICOVOICE_ACCESS_KEY", "").strip()
+        if not access_key or access_key == "your_picovoice_access_key_here":
+            messagebox.showwarning(
+                "Picovoice key required",
+                "Add your Picovoice access key to windows-companion/.env, then restart JARVIS."
+            )
+            return
+        self.active = True
+        self.shutdown.clear()
+        self.status.configure(text="LISTENING FOR “JARVIS”")
+        self.listen_btn.configure(text="Voice activation enabled")
+        self._log("Wake-word listener starting. Say “Jarvis” to activate.")
+        self.engine_thread = threading.Thread(target=self._wake_word_loop, daemon=True)
+        self.engine_thread.start()
+
+    def emergency_stop(self):
+        self.active = False
+        self.shutdown.set()
+        self.status.configure(text="EMERGENCY STOP — STANDBY")
+        self.listen_btn.configure(text="Enable voice activation")
+        self._log("EMERGENCY STOP engaged. Microphone wake-word loop disabled.")
+        self._speak_async("Emergency stop enabled. Voice activation is off.")
+
+    def _wake_word_loop(self):
+        porcupine = None
+        audio = None
+        stream = None
+        try:
+            import pyaudio
+            import pvporcupine
+            porcupine = pvporcupine.create(
+                access_key=os.environ["PICOVOICE_ACCESS_KEY"],
+                keywords=["jarvis"]
+            )
+            audio = pyaudio.PyAudio()
+            stream = audio.open(
+                rate=porcupine.sample_rate,
+                channels=1,
+                format=pyaudio.paInt16,
+                input=True,
+                frames_per_buffer=porcupine.frame_length
+            )
+            while self.active and not self.shutdown.is_set():
+                pcm = stream.read(porcupine.frame_length, exception_on_overflow=False)
+                import struct
+                samples = struct.unpack_from("h" * porcupine.frame_length, pcm)
+                if porcupine.process(samples) >= 0:
+                    if not self.active:
+                        break
+                    self.events.put(("log", "Wake word detected. Listening…"))
+                    self.root.after(0, lambda: self.status.configure(text="LISTENING TO COMMAND"))
+                    self._capture_command()
+                    if self.active:
+                        self.events.put(("status", "LISTENING FOR “JARVIS”"))
+        except Exception as exc:
+            self.events.put(("log", f"Wake-word listener error: {exc}"))
+            self.events.put(("status", "WAKE WORD UNAVAILABLE"))
+            self.active = False
+        finally:
+            if stream:
+                stream.stop_stream()
+                stream.close()
+            if audio:
+                audio.terminate()
+            if porcupine:
+                porcupine.delete()
+
+    def _capture_command(self):
+        if not self.active:
+            return
+        try:
+            import speech_recognition as sr
+            recognizer = sr.Recognizer()
+            with sr.Microphone() as source:
+                recognizer.adjust_for_ambient_noise(source, duration=0.35)
+                audio = recognizer.listen(source, timeout=5, phrase_time_limit=7)
+            if not self.active:
+                return
+            command = recognizer.recognize_google(audio).strip()
+            self.events.put(("log", f"You: {command}"))
+            self.events.put(("command", command))
+        except Exception as exc:
+            self.events.put(("log", f"Could not understand audio: {exc}"))
+
+    def _handle_command(self, phrase: str):
+        normalized = phrase.lower().strip()
+        if normalized in {"stop listening", "emergency stop", "cancel jarvis"}:
+            self.emergency_stop()
+            return
+
+        action = None
+        for app_name in APPROVED_APPS:
+            if normalized in {f"open {app_name}", app_name}:
+                action = ("app", app_name)
+                break
+
+        if normalized.startswith("search the web for "):
+            query = phrase[len("search the web for "):].strip()
+            if query:
+                action = ("search", query)
+
+        if not action:
+            self._log("JARVIS: I can open Notepad, Calculator, File Explorer or Settings, or search the web. No action taken.")
+            self._speak_async("I don't have an approved action for that request. No changes were made.")
+            return
+
+        description = (
+            f"Open {action[1]}?"
+            if action[0] == "app"
+            else f"Search the web for:\n\n{action[1]}?"
+        )
+        if messagebox.askyesno("JARVIS permission request", description):
+            try:
+                if action[0] == "app":
+                    subprocess.Popen(APPROVED_APPS[action[1]], shell=False)
+                    result = f"Opened {action[1]}."
+                else:
+                    url = "https://www.google.com/search?q=" + __import__("urllib.parse").parse.quote(action[1])
+                    webbrowser.open(url)
+                    result = "Opened your web search."
+                self._log("JARVIS: " + result)
+                self._speak_async(result)
+            except Exception as exc:
+                self._log(f"Action failed: {exc}")
+        else:
+            self._log("Permission declined. Nothing was changed.")
+            self._speak_async("Understood. I did not take that action.")
+
+    def _speak_async(self, text: str):
+        def speak():
+            try:
+                import pyttsx3
+                engine = pyttsx3.init()
+                engine.say(text)
+                engine.runAndWait()
+                engine.stop()
+            except Exception as exc:
+                self.events.put(("log", f"Speech output unavailable: {exc}"))
+        threading.Thread(target=speak, daemon=True).start()
+
+    def close(self):
+        self.active = False
+        self.shutdown.set()
+        if self.hotkey_listener:
+            self.hotkey_listener.stop()
+        self.root.destroy()
+
+
+if __name__ == "__main__":
+    root = tk.Tk()
+    JarvisApp(root)
+    root.mainloop()
