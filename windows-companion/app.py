@@ -43,13 +43,21 @@ class JarvisApp:
         self.hotkey_listener = None
 
         configured_model = os.getenv("HEY_JARVIS_MODEL_PATH", "").strip()
-        model_path = Path(configured_model).expanduser() if configured_model else (
-            BASE_DIR / "models" / "hey_jarvis_v0.1.tflite"
-        )
-        if not model_path.is_absolute():
-            model_path = BASE_DIR / model_path
-        self.wake_model_path = str(model_path.resolve())
+        self.wake_model_path: Path | None = None
+        self.model_config_note = ""
+        if configured_model:
+            model_path = Path(configured_model).expanduser()
+            if not model_path.is_absolute():
+                model_path = BASE_DIR / model_path
+            if model_path.suffix.lower() == ".tflite":
+                self.model_config_note = (
+                    "The configured TFLite file is not used by the Windows build; "
+                    "JARVIS will use the compatible ONNX model instead."
+                )
+            else:
+                self.wake_model_path = model_path.resolve()
         self.wake_phrase = "Hey JARVIS"
+        self.speech_lock = threading.Lock()
 
         try:
             self.wake_threshold = float(os.getenv("WAKE_WORD_THRESHOLD", "0.5"))
@@ -64,6 +72,12 @@ class JarvisApp:
         self._log("JARVIS desktop companion ready.")
         self._log("Press Ctrl + Alt + J or enable wake-word listening.")
         self._log("Every computer action will ask for your approval.")
+        if self.model_config_note:
+            self._log(self.model_config_note)
+        if os.getenv("ELEVENLABS_API_KEY", "").strip():
+            self._log("Voice output: ElevenLabs Flash v2.5 is configured.")
+        else:
+            self._log("Voice output: local Windows voice (ElevenLabs key not configured).")
 
     def _build_ui(self):
         tk.Label(self.root, text="✦ WONDERHUB", bg="#10152b", fg="#8ea7ff",
@@ -97,6 +111,15 @@ class JarvisApp:
         )
         self.stop_btn.pack(side=tk.LEFT, expand=True, fill=tk.X, padx=(6, 0))
 
+        voice_controls = tk.Frame(self.root, bg="#10152b")
+        voice_controls.pack(fill=tk.X, padx=22, pady=(0, 12))
+        self.test_voice_btn = tk.Button(
+            voice_controls, text="Test voice", command=self.test_voice,
+            bg="#26365f", fg="white", activebackground="#354a7d",
+            relief="flat", padx=14, pady=9
+        )
+        self.test_voice_btn.pack(fill=tk.X)
+
         tk.Label(
             self.root,
             text=f"Wake phrase: “{self.wake_phrase}”  •  Shortcut: Ctrl + Alt + J  •  Approval required",
@@ -117,6 +140,8 @@ class JarvisApp:
                     self._log(payload)
                 elif kind == "status":
                     self.status.configure(text=payload)
+                    if payload == "WAKE WORD UNAVAILABLE":
+                        self.listen_btn.configure(text="Enable voice activation")
                 elif kind == "command":
                     self._handle_command(payload)
         except queue.Empty:
@@ -145,11 +170,12 @@ class JarvisApp:
         if self.active:
             self._log("Voice activation is already enabled.")
             return
-        if not Path(self.wake_model_path).is_file():
+        if self.wake_model_path and not self.wake_model_path.is_file():
             messagebox.showerror(
-                "Hey JARVIS model not found",
-                "Place hey_jarvis_v0.1.tflite in windows-companion/models, "
-                "or set HEY_JARVIS_MODEL_PATH in .env to its full path."
+                "Custom ONNX model not found",
+                "The HEY_JARVIS_MODEL_PATH in .env must point to an existing "
+                "ONNX (.onnx) wake-word model. Remove that setting to use the "
+                "built-in Hey JARVIS model."
             )
             return
 
@@ -158,7 +184,7 @@ class JarvisApp:
         self.command_requested.clear()
         self.status.configure(text=f"LOADING “{self.wake_phrase.upper()}”")
         self.listen_btn.configure(text="Voice activation enabled")
-        self._log(f"Loading local wake-word model: {self.wake_model_path}")
+        self._log("Loading the Hey JARVIS wake-word model (first run may download it).")
         self.engine_thread = threading.Thread(target=self._wake_word_loop, daemon=True)
         self.engine_thread.start()
 
@@ -177,16 +203,25 @@ class JarvisApp:
         try:
             import numpy as np
             import pyaudio
+            import openwakeword
             from openwakeword.model import Model
-
-            # Downloads the shared feature models once if they are not installed yet.
-            # Wake-word inference itself runs locally after these files are present.
             from openwakeword.utils import download_models
-            download_models(model_names=["hey_jarvis"])
 
+            # Windows uses ONNX Runtime; the current openWakeWord Windows
+            # installation does not include the LiteRT/TFLite runtime.
+            # Download the official ONNX wake-word and shared feature models.
+            download_models(model_names=["hey_jarvis"])
+            model_dir = Path(openwakeword.__file__).resolve().parent / "resources" / "models"
+            model_path = self.wake_model_path or (model_dir / "hey_jarvis_v0.1.onnx")
+            if not model_path.is_file():
+                raise FileNotFoundError(
+                    f"ONNX wake-word model not found: {model_path}. "
+                    "Check the internet connection or HEY_JARVIS_MODEL_PATH."
+                )
+            self.events.put(("log", f"Using ONNX wake-word model: {model_path}"))
             wake_model = Model(
-                wakeword_models=[self.wake_model_path],
-                inference_framework="tflite",
+                wakeword_models=[str(model_path)],
+                inference_framework="onnx",
             )
             audio = pyaudio.PyAudio()
 
@@ -230,7 +265,7 @@ class JarvisApp:
             self.events.put(("log", f"Wake-word listener error: {exc}"))
             self.events.put(("status", "WAKE WORD UNAVAILABLE"))
             self.active = False
-            self.events.put(("log", "Check openWakeWord/LiteRT installation, model path and microphone access."))
+            self.events.put(("log", "Check openWakeWord/ONNX Runtime installation, model download and microphone access."))
         finally:
             if stream:
                 try:
@@ -302,67 +337,80 @@ class JarvisApp:
             self._log("Permission declined. Nothing was changed.")
             self._speak_async("Understood. I did not take that action.")
 
+    def test_voice(self):
+        """Play a short sample without triggering any computer action."""
+        if os.getenv("ELEVENLABS_API_KEY", "").strip():
+            self._log("JARVIS: Testing ElevenLabs voice output.")
+        else:
+            self._log("JARVIS: Testing the local Windows voice.")
+        self._speak_async("Hello. I am JARVIS. My voice system is ready.")
+
     def _speak_async(self, text: str):
-        """Speak with ElevenLabs when configured; otherwise use local Windows TTS."""
+        """Speak through ElevenLabs Flash when configured; otherwise use local TTS."""
         def speak():
-            api_key = os.getenv("ELEVENLABS_API_KEY", "").strip()
-            voice_id = os.getenv(
-                "ELEVENLABS_VOICE_ID", "JBFqnCBsd6RMkjVDRZzb"
-            ).strip()
-            if api_key:
-                audio_path = None
+            with self.speech_lock:
+                api_key = os.getenv("ELEVENLABS_API_KEY", "").strip()
+                if api_key:
+                    audio_path = None
+                    try:
+                        import requests
+                        import winsound
+                        import tempfile
+                        import wave
+
+                        voice_id = os.getenv(
+                            "ELEVENLABS_VOICE_ID", "JBFqnCBsd6RMkjVDRZzb"
+                        ).strip() or "JBFqnCBsd6RMkjVDRZzb"
+                        model_id = os.getenv(
+                            "ELEVENLABS_MODEL_ID", "eleven_flash_v2_5"
+                        ).strip() or "eleven_flash_v2_5"
+                        response = requests.post(
+                            f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}",
+                            params={"output_format": "pcm_24000"},
+                            headers={
+                                "xi-api-key": api_key,
+                                "Content-Type": "application/json",
+                                "Accept": "audio/pcm",
+                            },
+                            json={"text": text, "model_id": model_id},
+                            timeout=(10, 45),
+                        )
+                        response.raise_for_status()
+                        pcm_audio = response.content
+                        if not pcm_audio or len(pcm_audio) % 2:
+                            raise ValueError("ElevenLabs returned invalid PCM audio.")
+
+                        with tempfile.NamedTemporaryFile(
+                            suffix=".wav", delete=False
+                        ) as audio_file:
+                            audio_path = audio_file.name
+                        with wave.open(audio_path, "wb") as wav_file:
+                            wav_file.setnchannels(1)
+                            wav_file.setsampwidth(2)
+                            wav_file.setframerate(24000)
+                            wav_file.writeframes(pcm_audio)
+                        winsound.PlaySound(audio_path, winsound.SND_FILENAME)
+                        return
+                    except Exception as exc:
+                        self.events.put((
+                            "log",
+                            f"ElevenLabs speech failed; using local voice instead: {exc}"
+                        ))
+                    finally:
+                        if audio_path:
+                            try:
+                                os.unlink(audio_path)
+                            except OSError:
+                                pass
+
                 try:
-                    import requests
-                    import winsound
-                    import tempfile
-                    import wave
-
-                    response = requests.post(
-                        f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}",
-                        params={"output_format": "pcm_44100"},
-                        headers={
-                            "xi-api-key": api_key,
-                            "Content-Type": "application/json",
-                            "Accept": "audio/pcm",
-                        },
-                        json={
-                            "text": text,
-                            "model_id": "eleven_turbo_v2_5",
-                        },
-                        timeout=(10, 45),
-                    )
-                    response.raise_for_status()
-                    with tempfile.NamedTemporaryFile(
-                        suffix=".wav", delete=False
-                    ) as audio_file:
-                        audio_path = audio_file.name
-                    with wave.open(audio_path, "wb") as wav_file:
-                        wav_file.setnchannels(1)
-                        wav_file.setsampwidth(2)
-                        wav_file.setframerate(44100)
-                        wav_file.writeframes(response.content)
-                    winsound.PlaySound(audio_path, winsound.SND_FILENAME)
-                    return
+                    import pyttsx3
+                    engine = pyttsx3.init()
+                    engine.say(text)
+                    engine.runAndWait()
+                    engine.stop()
                 except Exception as exc:
-                    self.events.put((
-                        "log",
-                        f"ElevenLabs speech failed; using local voice instead: {exc}"
-                    ))
-                finally:
-                    if audio_path:
-                        try:
-                            os.unlink(audio_path)
-                        except OSError:
-                            pass
-
-            try:
-                import pyttsx3
-                engine = pyttsx3.init()
-                engine.say(text)
-                engine.runAndWait()
-                engine.stop()
-            except Exception as exc:
-                self.events.put(("log", f"Speech output unavailable: {exc}"))
+                    self.events.put(("log", f"Speech output unavailable: {exc}"))
 
         threading.Thread(target=speak, daemon=True).start()
 
