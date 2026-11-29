@@ -264,10 +264,11 @@ class JarvisApp:
                     import requests
                     import winsound
                     import tempfile
+                    import wave
 
                     response = requests.post(
                         f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}",
-                        params={"output_format": "wav_44100"},
+                        params={"output_format": "pcm_44100"},
                         headers={
                             "xi-api-key": api_key,
                             "Content-Type": "application/json",
@@ -283,8 +284,12 @@ class JarvisApp:
                     with tempfile.NamedTemporaryFile(
                         suffix=".wav", delete=False
                     ) as audio_file:
-                        audio_file.write(response.content)
                         audio_path = audio_file.name
+                    with wave.open(audio_path, "wb") as wav_file:
+                        wav_file.setnchannels(1)
+                        wav_file.setsampwidth(2)
+                        wav_file.setframerate(44100)
+                        wav_file.writeframes(response.content)
                     winsound.PlaySound(audio_path, winsound.SND_FILENAME)
                     return
                 except Exception as exc:
