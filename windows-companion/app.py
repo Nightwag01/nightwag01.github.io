@@ -132,14 +132,14 @@ class JarvisApp:
                 "Add your Picovoice access key to windows-companion/.env, then restart JARVIS."
             )
             return
-        self.active = True
-        self.shutdown.clear()
         if self.wake_model_path and not Path(self.wake_model_path).is_file():
             messagebox.showerror(
                 "Custom wake-word model not found",
                 "The HEY_JARVIS_MODEL_PATH file does not exist. Check the .env path or clear it to use the built-in Jarvis keyword."
             )
             return
+        self.active = True
+        self.shutdown.clear()
         self.status.configure(text=f"LISTENING FOR “{self.wake_phrase.upper()}”")
         self.listen_btn.configure(text="Voice activation enabled")
         self._log(f"Wake-word listener starting. Say “{self.wake_phrase}” to activate.")
