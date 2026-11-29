@@ -38,6 +38,7 @@ class JarvisApp:
         self.active = False
         self.shutdown = threading.Event()
         self.command_requested = threading.Event()
+        self.closing = False
         self.engine_thread: threading.Thread | None = None
         self.hotkey_listener = None
 
@@ -120,7 +121,7 @@ class JarvisApp:
                     self._handle_command(payload)
         except queue.Empty:
             pass
-        if not self.shutdown.is_set():
+        if not self.closing:
             self.root.after(150, self._poll_events)
 
     def _start_hotkey(self):
@@ -176,7 +177,6 @@ class JarvisApp:
         try:
             import numpy as np
             import pyaudio
-            import openwakeword
             from openwakeword.model import Model
 
             # Downloads the shared feature models once if they are not installed yet.
@@ -230,7 +230,6 @@ class JarvisApp:
             self.events.put(("log", f"Wake-word listener error: {exc}"))
             self.events.put(("status", "WAKE WORD UNAVAILABLE"))
             self.active = False
-            self.events.put(("status", "WAKE WORD UNAVAILABLE"))
             self.events.put(("log", "Check openWakeWord/LiteRT installation, model path and microphone access."))
         finally:
             if stream:
@@ -368,6 +367,7 @@ class JarvisApp:
         threading.Thread(target=speak, daemon=True).start()
 
     def close(self):
+        self.closing = True
         self.active = False
         self.shutdown.set()
         self.command_requested.clear()
