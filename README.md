@@ -1,1 +1,23 @@
-# WonderHub ✨\n\nWonderHub is a responsive, multi-section website for playing, learning, creating and building positive habits.\n\n## Features\n- Responsive navigation and searchable activity discovery\n- Quiz, memory-match and word-scramble mini games\n- Learning facts and hobby ideas\n- Creative writing studio with locally saved drafts\n- Personal goal tracker and kindness challenges\n- Light/dark theme and display-name settings\n\n## Publish\nThis repository is configured for GitHub Pages. In GitHub, open **Settings → Pages** and ensure the source is the `main` branch at `/ (root)`. The site is served at https://nightwag01.github.io.\n\n## Privacy\nThis is a static, front-end demo. It has no user accounts, server database, chat or cloud sync. Name, goals, scores and saved writing are stored in the visitor's browser using localStorage. Clearing browser storage removes that data. Do not store sensitive personal information.\n
+# WonderHub ✨
+
+A responsive all-in-one space to play, learn, create, explore hobbies and build positive habits.
+
+## What's included
+- Responsive dashboard and searchable activity discovery
+- Quick quiz, memory-match and word-scramble games
+- Learning cards, hobby ideas and daily inspiration
+- Creator Studio with saved creations and automatic draft recovery on the same browser
+- Goal tracker, progress dashboard and kindness challenges
+- Light/dark theme, display-name settings and local streak tracking
+- Keyboard focus styles, reduced-motion support and mobile navigation
+
+## Publish on GitHub Pages
+In the repository, open **Settings → Pages** and choose **Deploy from a branch**, branch **main**, folder **/(root)**. The public site is https://nightwag01.github.io.
+
+## Storage and privacy
+This is a static front-end website. Goals, scores, display name, saved writing and unfinished drafts are stored in the visitor's browser. They are not synced between devices and can be erased when browser data is cleared. There are no user accounts, public profiles, chat, location tracking or cloud database. Do not enter sensitive personal information.
+
+## Files
+- index.html — page structure and content
+- style.css — responsive design and accessibility styles
+- app.js — navigation, games and local interactions
