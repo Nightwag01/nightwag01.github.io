@@ -5,7 +5,7 @@ import os
 import queue
 import subprocess
 import threading
-import time
+import urllib.parse
 import webbrowser
 from pathlib import Path
 import tkinter as tk
@@ -23,6 +23,10 @@ APPROVED_APPS = {
     "settings": ["cmd.exe", "/c", "start", "ms-settings:"],
 }
 
+AUDIO_SAMPLE_RATE = 16000
+AUDIO_FRAME_LENGTH = 1280  # 80 ms, required/preferred by openWakeWord
+
+
 class JarvisApp:
     def __init__(self, root: tk.Tk):
         self.root = root
@@ -33,10 +37,25 @@ class JarvisApp:
         self.events: queue.Queue = queue.Queue()
         self.active = False
         self.shutdown = threading.Event()
+        self.command_requested = threading.Event()
         self.engine_thread: threading.Thread | None = None
         self.hotkey_listener = None
-        self.wake_model_path = os.getenv("HEY_JARVIS_MODEL_PATH", "").strip()
-        self.wake_phrase = "Hey JARVIS" if self.wake_model_path else "Jarvis"
+
+        configured_model = os.getenv("HEY_JARVIS_MODEL_PATH", "").strip()
+        model_path = Path(configured_model).expanduser() if configured_model else (
+            BASE_DIR / "models" / "hey_jarvis_v0.1.tflite"
+        )
+        if not model_path.is_absolute():
+            model_path = BASE_DIR / model_path
+        self.wake_model_path = str(model_path.resolve())
+        self.wake_phrase = "Hey JARVIS"
+
+        try:
+            self.wake_threshold = float(os.getenv("WAKE_WORD_THRESHOLD", "0.5"))
+        except ValueError:
+            self.wake_threshold = 0.5
+        self.wake_threshold = min(max(self.wake_threshold, 0.05), 0.99)
+
         self._build_ui()
         self.root.after(150, self._poll_events)
         self._start_hotkey()
@@ -117,7 +136,7 @@ class JarvisApp:
     def _hotkey_trigger(self):
         if self.active:
             self.events.put(("log", "Shortcut activated. Listening for one command…"))
-            threading.Thread(target=self._capture_command, daemon=True).start()
+            self.command_requested.set()
         else:
             self.events.put(("log", "Voice activation is stopped. Enable it first."))
 
@@ -125,82 +144,103 @@ class JarvisApp:
         if self.active:
             self._log("Voice activation is already enabled.")
             return
-        access_key = os.getenv("PICOVOICE_ACCESS_KEY", "").strip()
-        if not access_key or access_key == "your_picovoice_access_key_here":
-            messagebox.showwarning(
-                "Picovoice key required",
-                "Add your Picovoice access key to windows-companion/.env, then restart JARVIS."
-            )
-            return
-        if self.wake_model_path and not Path(self.wake_model_path).is_file():
+        if not Path(self.wake_model_path).is_file():
             messagebox.showerror(
-                "Custom wake-word model not found",
-                "The HEY_JARVIS_MODEL_PATH file does not exist. Check the .env path or clear it to use the built-in Jarvis keyword."
+                "Hey JARVIS model not found",
+                "Place hey_jarvis_v0.1.tflite in windows-companion/models, "
+                "or set HEY_JARVIS_MODEL_PATH in .env to its full path."
             )
             return
+
         self.active = True
         self.shutdown.clear()
-        self.status.configure(text=f"LISTENING FOR “{self.wake_phrase.upper()}”")
+        self.command_requested.clear()
+        self.status.configure(text=f"LOADING “{self.wake_phrase.upper()}”")
         self.listen_btn.configure(text="Voice activation enabled")
-        self._log(f"Wake-word listener starting. Say “{self.wake_phrase}” to activate.")
+        self._log(f"Loading local wake-word model: {self.wake_model_path}")
         self.engine_thread = threading.Thread(target=self._wake_word_loop, daemon=True)
         self.engine_thread.start()
 
     def emergency_stop(self):
         self.active = False
         self.shutdown.set()
+        self.command_requested.clear()
         self.status.configure(text="EMERGENCY STOP — STANDBY")
         self.listen_btn.configure(text="Enable voice activation")
         self._log("EMERGENCY STOP engaged. Microphone wake-word loop disabled.")
         self._speak_async("Emergency stop enabled. Voice activation is off.")
 
     def _wake_word_loop(self):
-        porcupine = None
         audio = None
         stream = None
         try:
+            import numpy as np
             import pyaudio
-            import pvporcupine
-            porcupine_options = {
-                "access_key": os.environ["PICOVOICE_ACCESS_KEY"],
-            }
-            if self.wake_model_path:
-                porcupine_options["keyword_paths"] = [self.wake_model_path]
-            else:
-                porcupine_options["keywords"] = ["jarvis"]
-            porcupine = pvporcupine.create(**porcupine_options)
-            audio = pyaudio.PyAudio()
-            stream = audio.open(
-                rate=porcupine.sample_rate,
-                channels=1,
-                format=pyaudio.paInt16,
-                input=True,
-                frames_per_buffer=porcupine.frame_length
+            import openwakeword
+            from openwakeword.model import Model
+
+            # Downloads the shared feature models once if they are not installed yet.
+            # Wake-word inference itself runs locally after these files are present.
+            from openwakeword.utils import download_models
+            download_models(model_names=["hey_jarvis"])
+
+            wake_model = Model(
+                wakeword_models=[self.wake_model_path],
+                inference_framework="tflite",
             )
+            audio = pyaudio.PyAudio()
+
+            def open_microphone():
+                return audio.open(
+                    rate=AUDIO_SAMPLE_RATE,
+                    channels=1,
+                    format=pyaudio.paInt16,
+                    input=True,
+                    frames_per_buffer=AUDIO_FRAME_LENGTH,
+                )
+
+            stream = open_microphone()
+            self.events.put(("status", f"LISTENING FOR “{self.wake_phrase.upper()}”"))
+            self.events.put(("log", f"Ready. Say “{self.wake_phrase}” to activate."))
+
             while self.active and not self.shutdown.is_set():
-                pcm = stream.read(porcupine.frame_length, exception_on_overflow=False)
-                import struct
-                samples = struct.unpack_from("h" * porcupine.frame_length, pcm)
-                if porcupine.process(samples) >= 0:
-                    if not self.active:
-                        break
-                    self.events.put(("log", "Wake word detected. Listening…"))
+                if self.command_requested.is_set():
+                    self.command_requested.clear()
+                    if stream:
+                        stream.stop_stream()
+                        stream.close()
+                        stream = None
                     self.events.put(("status", "LISTENING TO COMMAND"))
                     self._capture_command()
-                    if self.active:
+                    wake_model.reset()
+                    if self.active and not self.shutdown.is_set():
+                        stream = open_microphone()
                         self.events.put(("status", f"LISTENING FOR “{self.wake_phrase.upper()}”"))
+                    continue
+
+                pcm = stream.read(AUDIO_FRAME_LENGTH, exception_on_overflow=False)
+                frame = np.frombuffer(pcm, dtype=np.int16)
+                scores = wake_model.predict(frame)
+                score = max((float(value) for value in scores.values()), default=0.0)
+                if score >= self.wake_threshold:
+                    self.events.put(("log", f"Wake phrase detected (score {score:.2f})."))
+                    self.command_requested.set()
+
         except Exception as exc:
             self.events.put(("log", f"Wake-word listener error: {exc}"))
             self.events.put(("status", "WAKE WORD UNAVAILABLE"))
             self.active = False
+            self.events.put(("status", "WAKE WORD UNAVAILABLE"))
+            self.events.put(("log", "Check openWakeWord/LiteRT installation, model path and microphone access."))
         finally:
             if stream:
-                stream.stop_stream()
-                stream.close()
+                try:
+                    stream.stop_stream()
+                    stream.close()
+                except Exception:
+                    pass
             if audio:
                 audio.terminate()
-            if porcupine:
-                porcupine.delete()
 
     def _capture_command(self):
         if not self.active:
@@ -208,7 +248,7 @@ class JarvisApp:
         try:
             import speech_recognition as sr
             recognizer = sr.Recognizer()
-            with sr.Microphone() as source:
+            with sr.Microphone(sample_rate=AUDIO_SAMPLE_RATE) as source:
                 recognizer.adjust_for_ambient_noise(source, duration=0.35)
                 audio = recognizer.listen(source, timeout=5, phrase_time_limit=7)
             if not self.active:
@@ -252,7 +292,7 @@ class JarvisApp:
                     subprocess.Popen(APPROVED_APPS[action[1]], shell=False)
                     result = f"Opened {action[1]}."
                 else:
-                    url = "https://www.google.com/search?q=" + __import__("urllib.parse").parse.quote(action[1])
+                    url = "https://www.google.com/search?q=" + urllib.parse.quote(action[1])
                     webbrowser.open(url)
                     result = "Opened your web search."
                 self._log("JARVIS: " + result)
@@ -330,6 +370,7 @@ class JarvisApp:
     def close(self):
         self.active = False
         self.shutdown.set()
+        self.command_requested.clear()
         if self.hotkey_listener:
             self.hotkey_listener.stop()
         self.root.destroy()
