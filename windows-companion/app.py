@@ -272,7 +272,7 @@ class JarvisApp:
                         headers={
                             "xi-api-key": api_key,
                             "Content-Type": "application/json",
-                            "Accept": "audio/wav",
+                            "Accept": "audio/pcm",
                         },
                         json={
                             "text": text,
