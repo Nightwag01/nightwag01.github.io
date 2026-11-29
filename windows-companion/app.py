@@ -35,6 +35,8 @@ class JarvisApp:
         self.shutdown = threading.Event()
         self.engine_thread: threading.Thread | None = None
         self.hotkey_listener = None
+        self.wake_model_path = os.getenv("HEY_JARVIS_MODEL_PATH", "").strip()
+        self.wake_phrase = "Hey JARVIS" if self.wake_model_path else "Jarvis"
         self._build_ui()
         self.root.after(150, self._poll_events)
         self._start_hotkey()
@@ -77,7 +79,7 @@ class JarvisApp:
 
         tk.Label(
             self.root,
-            text="Wake word: “Jarvis”  •  Shortcut: Ctrl + Alt + J  •  Approval required",
+            text=f"Wake phrase: “{self.wake_phrase}”  •  Shortcut: Ctrl + Alt + J  •  Approval required",
             bg="#10152b", fg="#9ba8c9", font=("Segoe UI", 9)
         ).pack(pady=(0, 16))
 
@@ -132,9 +134,15 @@ class JarvisApp:
             return
         self.active = True
         self.shutdown.clear()
-        self.status.configure(text="LISTENING FOR “JARVIS”")
+        if self.wake_model_path and not Path(self.wake_model_path).is_file():
+            messagebox.showerror(
+                "Custom wake-word model not found",
+                "The HEY_JARVIS_MODEL_PATH file does not exist. Check the .env path or clear it to use the built-in Jarvis keyword."
+            )
+            return
+        self.status.configure(text=f"LISTENING FOR “{self.wake_phrase.upper()}”")
         self.listen_btn.configure(text="Voice activation enabled")
-        self._log("Wake-word listener starting. Say “Jarvis” to activate.")
+        self._log(f"Wake-word listener starting. Say “{self.wake_phrase}” to activate.")
         self.engine_thread = threading.Thread(target=self._wake_word_loop, daemon=True)
         self.engine_thread.start()
 
@@ -153,10 +161,14 @@ class JarvisApp:
         try:
             import pyaudio
             import pvporcupine
-            porcupine = pvporcupine.create(
-                access_key=os.environ["PICOVOICE_ACCESS_KEY"],
-                keywords=["jarvis"]
-            )
+            porcupine_options = {
+                "access_key": os.environ["PICOVOICE_ACCESS_KEY"],
+            }
+            if self.wake_model_path:
+                porcupine_options["keyword_paths"] = [self.wake_model_path]
+            else:
+                porcupine_options["keywords"] = ["jarvis"]
+            porcupine = pvporcupine.create(**porcupine_options)
             audio = pyaudio.PyAudio()
             stream = audio.open(
                 rate=porcupine.sample_rate,
@@ -176,7 +188,7 @@ class JarvisApp:
                     self.events.put(("status", "LISTENING TO COMMAND"))
                     self._capture_command()
                     if self.active:
-                        self.events.put(("status", "LISTENING FOR “JARVIS”"))
+                        self.events.put(("status", f"LISTENING FOR “{self.wake_phrase.upper()}”"))
         except Exception as exc:
             self.events.put(("log", f"Wake-word listener error: {exc}"))
             self.events.put(("status", "WAKE WORD UNAVAILABLE"))
