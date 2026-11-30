@@ -27,3 +27,44 @@
 body.dark .assistant-preview-note{background:#3a3320;color:#f0dba4;border-color:#65552d}
 body.dark .assistant-user{background:#302b50;color:#e8e2ff}
 @media(max-width:520px){.assistant-launcher-wrap{right:14px;bottom:14px}.assistant-panel{right:10px;bottom:75px;width:calc(100vw - 20px);height:min(620px,calc(100dvh - 95px))}.assistant-launcher{padding:12px 15px}}
+
+
+/* WonderHub peak experience — midnight-indigo visual system */
+:root{--bg:#090d1f;--surface:#111a33;--text:#f4f6ff;--muted:#a6b3d0;--line:#293653;--purple:#a78bfa;--aqua:#42e6d2}
+body.dark{--bg:#090d1f;--surface:#111a33;--text:#f4f6ff;--muted:#a6b3d0;--line:#293653;--purple:#a78bfa;--aqua:#42e6d2}
+body{background:radial-gradient(ellipse at 78% 0%,rgba(93,75,190,.16),transparent 35%),var(--bg);color:var(--text)}
+body.dark .sidebar,body.dark .topbar{background:rgba(13,19,40,.94);border-color:var(--line);backdrop-filter:blur(18px)}
+body.dark .brand{color:#f7f7ff}
+body.dark .brand-mark{background:linear-gradient(135deg,#9b72ff,#36d8d1);box-shadow:0 8px 28px #8059ff44}
+body.dark .brand-accent,body.dark .eyebrow,body.dark .side-label{color:#b6a4ff}
+body.dark .nav-item{color:#a9b6d2}
+body.dark .nav-item:hover,body.dark .nav-item.active{background:linear-gradient(100deg,#302858,#19394a);color:#fff}
+body.dark .main-column,body.dark .content{background:transparent}
+body.dark .topbar{box-shadow:0 1px 0 #ffffff08}
+body.dark .breadcrumb,body.dark .muted,body.dark .mini-profile small,body.dark .side-foot{color:#a6b3d0}
+body.dark .streak-card,body.dark .stat-card,body.dark .quick-card,body.dark .daily-card,body.dark .discover-card,body.dark .game-main,body.dark .game-aside,body.dark .learn-card,body.dark .editor-card,body.dark .goal-list-card,body.dark .goal-ideas,body.dark .settings-card,body.dark .hobby-card,body.dark .kind-grid article,body.dark .saved-item{background:linear-gradient(145deg,#151f3b,#10182e);border:1px solid #ffffff12;box-shadow:0 12px 34px #03081744}
+body.dark .hero-banner{background:radial-gradient(circle at 78% 45%,#6254bc 0%,transparent 34%),linear-gradient(120deg,#29204f 0%,#172b52 55%,#0d4654 100%);border:1px solid #ffffff20;box-shadow:0 22px 55px #06091880}
+body.dark .hero-banner h2 span{color:#65f0df}
+body.dark .hero-art{filter:drop-shadow(0 12px 35px #0005)}
+body.dark .streak-card>span,body.dark .stat-icon{box-shadow:0 8px 24px #0003}
+body.dark .quick-card:hover,body.dark .discover-card:hover,body.dark .hobby-card:hover{transform:translateY(-4px);border-color:#9c8aff88;box-shadow:0 18px 42px #02061588}
+body.dark .quick-card strong,body.dark .discover-body h3,body.dark .learn-card h3,body.dark .hobby-card h3,body.dark .kind-grid h3,body.dark .daily-card strong{color:#f5f6ff}
+body.dark .quick-card small,body.dark .discover-body p,body.dark .learn-card p,body.dark .hobby-card p,body.dark .kind-grid p,body.dark .daily-card p{color:#aab7d3}
+body.dark .filter,body.dark .game-tab,body.dark input,body.dark textarea,body.dark .answer-btn{background:#0c1530;color:#f5f6ff;border-color:#344364}
+body.dark .filter.active,body.dark .game-tab.active{background:#3a2d70;color:#fff;border-color:#8870ed}
+body.dark .btn{box-shadow:0 8px 25px #7357db44}
+body.dark .btn-white{background:#f5f3ff;color:#261b4f}
+body.dark .notice{background:#3a3320;color:#f0dba4;border-color:#65552d}
+body.dark .assistant-panel{background:#111a33;border:1px solid #ffffff20;box-shadow:0 25px 80px #0009}
+body.dark .assistant-header{background:linear-gradient(110deg,#34255f,#174455)}
+body.dark .assistant-preview-note{background:#28213f;color:#ddd5ff}
+.spotify-card{display:grid;grid-template-columns:minmax(220px,.85fr) minmax(280px,1.15fr);gap:22px;align-items:center;margin:24px 0 34px;padding:22px;border:1px solid #8f83ff44;border-radius:20px;background:radial-gradient(circle at 10% 0%,#55449a55,transparent 55%),linear-gradient(135deg,#121c37,#0d2634);box-shadow:0 16px 44px #03081755}
+.spotify-copy h2{margin:7px 0 8px;font:700 22px 'Space Grotesk',sans-serif;color:#f7f7ff}
+.spotify-copy p{margin:0 0 12px;color:#b7c4df;line-height:1.6}
+.spotify-copy a{color:#69eadb;font-weight:700;text-decoration:none}
+.spotify-copy a:hover{text-decoration:underline}
+.soundtrack-kicker{font-size:10px;letter-spacing:1.7px;font-weight:800;color:#b9a7ff}
+.spotify-player{min-width:0}
+.spotify-player iframe{display:block;max-width:100%;border:0;background:#111}
+@media(max-width:700px){.spotify-card{grid-template-columns:1fr;padding:17px}.spotify-player iframe{min-height:152px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
