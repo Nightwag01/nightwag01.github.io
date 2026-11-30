@@ -55,21 +55,31 @@ module.exports = async function wonderHubSession(req, res) {
   }
 
   try {
-    const url = new URL("https://api.elevenlabs.io/v1/convai/conversation/get_signed_url");
+    const mode = req.body?.mode === "voice" ? "voice" : "chat";
+    const endpoint = mode === "voice"
+      ? "https://api.elevenlabs.io/v1/convai/conversation/token"
+      : "https://api.elevenlabs.io/v1/convai/conversation/get_signed_url";
+    const url = new URL(endpoint);
     url.searchParams.set("agent_id", agentId);
     const upstream = await fetch(url, {
       method: "GET",
       headers: { "xi-api-key": apiKey, "Accept": "application/json" }
     });
     const result = await upstream.json().catch(() => ({}));
-    if (!upstream.ok || typeof result.signed_url !== "string") {
-      console.warn("ElevenLabs signed-session request failed", { status: upstream.status });
+    if (!upstream.ok) {
+      console.warn("ElevenLabs session credential request failed", { mode, status: upstream.status });
       return send(res, 502, {
-        error: "The assistant service could not create a session. Please try again later.",
+        error: "The assistant service could not create a secure session. Please try again later.",
         upstreamStatus: upstream.status
       });
     }
-    return send(res, 200, { signedUrl: result.signed_url });
+    if (mode === "voice" && typeof result.token === "string") {
+      return send(res, 200, { conversationToken: result.token });
+    }
+    if (mode === "chat" && typeof result.signed_url === "string") {
+      return send(res, 200, { signedUrl: result.signed_url });
+    }
+    return send(res, 502, { error: "The assistant service returned an invalid session credential." });
   } catch {
     return send(res, 502, { error: "The assistant service is temporarily unavailable." });
   }
