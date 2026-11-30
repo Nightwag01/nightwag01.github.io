@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#10152b"><meta name="description" content="WonderHub — a safe, playful place to learn, play, create and grow.">
+<meta name="theme-color" content="#090d1f"><meta name="description" content="WonderHub — a safe, playful place to learn, play, create and grow.">
 <title>WonderHub — Play, Learn & Grow</title><link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✨</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
@@ -39,6 +39,17 @@
 <button class="quick-card" data-page="create"><span class="quick-emoji">🎨</span><strong>Make something</strong><small>Stories, ideas and creativity</small><b>Explore →</b></button>
 <button class="quick-card" data-page="goals"><span class="quick-emoji">🌱</span><strong>Grow a little</strong><small>Habits and personal goals</small><b>Explore →</b></button></div>
 <div class="section-title"><div><h2>Today's wonder</h2><p class="muted">A tiny spark for your imagination.</p></div><span class="tag">DAILY INSPIRATION</span></div><div class="daily-card"><div class="daily-emoji">💡</div><div><strong id="dailyTitle">Try a new perspective</strong><p id="dailyText">Look at an everyday object and imagine five completely different uses for it.</p></div><button class="icon-btn" id="newDaily" title="New inspiration">↻</button></div>
+<div class="spotify-card" aria-labelledby="soundtrackTitle">
+  <div class="spotify-copy">
+    <span class="soundtrack-kicker">OPTIONAL BACKGROUND SOUND</span>
+    <h2 id="soundtrackTitle">Set the mood for wonder</h2>
+    <p>Soft ambient instrumentals for learning, creating and exploring. Playback stays off until you press play.</p>
+    <a href="https://open.spotify.com/playlist/37i9dQZF1DWWb1L5n1gkOJ" target="_blank" rel="noopener noreferrer">Open Ambient Study on Spotify ↗</a>
+  </div>
+  <div class="spotify-player">
+    <iframe title="Spotify Ambient Study playlist player" style="border-radius:12px" src="https://open.spotify.com/embed/playlist/37i9dQZF1DWWb1L5n1gkOJ?utm_source=generator&amp;theme=1" width="100%" height="152" frameborder="0" loading="lazy" allow="clipboard-write; encrypted-media; fullscreen; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+  </div>
+</div>
 </section>
 <section class="page" id="page-discover"><div class="page-heading"><div class="eyebrow">FIND YOUR NEXT THING</div><h1>Explore the hub</h1><p class="muted">One place, lots of possibilities. What are you in the mood for?</p></div><div class="search-row"><input id="exploreSearch" type="search" placeholder="Search games, learning, hobbies..." aria-label="Search activities"><span>⌕</span></div><div class="filter-row" id="filters"><button class="filter active" data-filter="all">Everything</button><button class="filter" data-filter="play">Play</button><button class="filter" data-filter="learn">Learn</button><button class="filter" data-filter="create">Create</button><button class="filter" data-filter="grow">Grow</button></div><div class="discover-grid" id="discoverGrid">
 <article class="discover-card" data-category="play" data-search="games puzzles memory quiz"><div class="discover-art art-purple">🎮</div><div class="discover-body"><span class="tag">PLAY</span><h3>Game Arcade</h3><p>Give your brain a fun little workout with quick games.</p><button class="btn btn-small" data-page="play">Play now →</button></div></article>
