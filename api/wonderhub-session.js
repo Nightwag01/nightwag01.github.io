@@ -13,7 +13,9 @@ module.exports = async function wonderHubSession(req, res) {
   const allowedOrigins = (process.env.WONDERHUB_ALLOWED_ORIGINS || "")
     .split(",").map((value) => value.trim()).filter(Boolean);
 
-  const requestHost = req.headers.host || "";\n  const sameOrigin = requestHost ? origin === `https://${requestHost}` : false;\n  if (!origin || (!sameOrigin && !allowedOrigins.includes(origin))) {
+  const requestHost = req.headers.host || "";
+  const sameOrigin = requestHost ? origin === `https://${requestHost}` : false;
+  if (!origin || (!sameOrigin && !allowedOrigins.includes(origin))) {
     return send(res, 403, { error: "This website is not allowed to start a WonderHub session." });
   }
 
