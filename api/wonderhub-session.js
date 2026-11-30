@@ -63,7 +63,11 @@ module.exports = async function wonderHubSession(req, res) {
     });
     const result = await upstream.json().catch(() => ({}));
     if (!upstream.ok || typeof result.signed_url !== "string") {
-      return send(res, 502, { error: "The assistant service could not create a session. Please try again later." });
+      console.warn("ElevenLabs signed-session request failed", { status: upstream.status });
+      return send(res, 502, {
+        error: "The assistant service could not create a session. Please try again later.",
+        upstreamStatus: upstream.status
+      });
     }
     return send(res, 200, { signedUrl: result.signed_url });
   } catch {
