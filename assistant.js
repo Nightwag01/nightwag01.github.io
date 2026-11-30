@@ -8,7 +8,8 @@ launch.addEventListener('click',async()=>{
  if(connecting)return;
  connecting=true;launch.disabled=true;launch.innerHTML='Connecting securely…';
  try{
-  const endpoint=document.querySelector('meta[name="wonderhub-session-endpoint"]')?.content||'/api/wonderhub-session';\n  const response=await fetch(endpoint,{method:'POST',headers:{'Accept':'application/json'}});
+  const endpoint=document.querySelector('meta[name="wonderhub-session-endpoint"]')?.content||'/api/wonderhub-session';
+  const response=await fetch(endpoint,{method:'POST',headers:{'Accept':'application/json'}});
   const data=await response.json().catch(()=>({}));
   if(!response.ok||!data.signedUrl)throw new Error(data.error||'The assistant is not available right now. Please try again shortly.');
   await customElements.whenDefined('elevenlabs-convai');
