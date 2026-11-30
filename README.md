@@ -49,7 +49,7 @@ Set these as encrypted/sensitive server-side variables (never in browser code):
 - `WONDERHUB_AGENT_ID` — the WonderHub Guide agent ID.
 - `WONDERHUB_ALLOWED_ORIGINS` — comma-separated exact origins, initially `https://nightwag01.github.io`.
 
-The website can remain on GitHub Pages; the session endpoint is hosted separately on Vercel. Set the `wonderhub-session-endpoint` meta tag in `index.html` to the deployed absolute Vercel URL (for example, `https://YOUR-VERCEL-HOST/api/wonderhub-session`). The Vercel function must allow the website origin in `WONDERHUB_ALLOWED_ORIGINS`. GitHub Pages alone cannot run the server-side function. Configure the Vercel project and secrets before expecting the live assistant to connect.
+The website can remain on GitHub Pages; the session endpoint is hosted separately at `https://wonderhub-secure-assistant-api.vercel.app/api/wonderhub-session`. The `wonderhub-session-endpoint` meta tag in `index.html` points to this Vercel function. The function allows only `https://nightwag01.github.io` via `WONDERHUB_ALLOWED_ORIGINS`. GitHub Pages alone cannot run the server-side function. Add the missing `ELEVENLABS_API_KEY` as a sensitive Vercel environment variable before expecting the live assistant to connect.
 
 The endpoint's in-memory rate limit is best-effort per serverless instance, not a global abuse-prevention system. Add a shared rate limiter (for example, a managed KV store) and monitor usage before a broad public launch. The browser-origin check is an additional browser control, not user authentication.
 
