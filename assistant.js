@@ -1,23 +1,22 @@
 (()=>{'use strict';
-const panel=document.getElementById('wonderAssistant'),openBtn=document.getElementById('assistantOpen'),closeBtn=document.getElementById('assistantClose'),form=document.getElementById('assistantForm'),input=document.getElementById('assistantInput'),messages=document.getElementById('assistantMessages'),suggestions=document.getElementById('assistantSuggestions');
-if(!panel||!openBtn||!form||!input||!messages)return;
-const guide=[
-{keys:['show me around','guide','where','navigate','wonderhub'],reply:'Welcome! Here is your map of WonderHub:\n• Discover: find activities by category.\n• Games & quizzes: play the quiz, memory match and word scramble.\n• Learn something: explore bite-sized facts.\n• Creator studio: write and save ideas on this device.\n• Hobbies: find something new to try.\n• My goals: track small steps.\n• KindWorld: choose a positive action.\nUse the menu on the left, or the buttons on the home page.'},
-{keys:['learn','study','school','homework','remember'],reply:'Try a small learning loop: choose one question, study for 15–20 minutes, explain the idea in your own words, then take a short break. Open “Learn something” for mini facts, or “Games & quizzes” to practise. For homework, I can help explain a topic step by step in the full AI version.'},
-{keys:['creative','idea','story','write','draw','art'],reply:'Creative spark: imagine a city where every building is grown from a different plant. What does it look like, who lives there, and what problem must they solve? Open Creator Studio to write your idea and save it in this browser.'},
-{keys:['goal','habit','plan','productive','organise','organize'],reply:'Make the next step tiny and clear. Instead of “get better at maths”, try “practise five questions after lunch”. Open My Goals to add a goal and tick it off when complete. Leave room for rest, too.'},
-{keys:['everyday','daily','life','help','problem','advice'],reply:'I can offer general planning and problem-solving tips in this preview. First, describe the goal, list what you know, choose one safe next step, and check the result. For important health, legal, financial or safety decisions, involve a qualified professional or trusted adult.'},
-{keys:['safe','privacy','private','data','child','parent'],reply:'Privacy reminder: this preview does not send or save chat messages. Never share passwords, home addresses, phone numbers, school details or private documents here. Younger visitors should use WonderHub with a trusted adult. The site currently has no public messaging or user profiles.'},
-{keys:['voice','speak','talk','microphone','jarvis'],reply:'Voice is part of the plan, but it is not connected yet. We need to configure the WonderHub ElevenLabs agent and a secure server-side session service before turning on the microphone. No API key will be placed in this public website.'},
-{keys:['thank'],reply:'You’re welcome! Keep exploring, keep asking questions, and remember that small steps count.'}
-];
-function add(text,kind){const el=document.createElement('div');el.className='assistant-message '+(kind==='user'?'assistant-user':'assistant-bot');el.textContent=text;messages.append(el);messages.scrollTop=messages.scrollHeight}
-function respond(q){const lower=q.toLowerCase();const found=guide.find(item=>item.keys.some(k=>lower.includes(k)));return found?found.reply:'That is a great question. This early preview can guide you around WonderHub and offer starter tips, but it is not connected to a live AI model yet, so I do not want to pretend I know an answer I cannot verify. The next milestone is connecting the full assistant securely, including general questions and voice.'}
-function send(q){const text=q.trim();if(!text)return;add(text,'user');add(respond(text),'bot');input.value='';input.focus()}
-openBtn.addEventListener('click',()=>{panel.classList.add('open');panel.setAttribute('aria-hidden','false');input.focus()});
-closeBtn.addEventListener('click',()=>{panel.classList.remove('open');panel.setAttribute('aria-hidden','true');openBtn.focus()});
-form.addEventListener('submit',e=>{e.preventDefault();send(input.value)});
-suggestions.addEventListener('click',e=>{const b=e.target.closest('[data-prompt]');if(b)send(b.dataset.prompt)});
-document.getElementById('assistantClear')?.addEventListener('click',()=>{messages.innerHTML='';add('Chat cleared. What would you like help with?','bot')});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&panel.classList.contains('open')){panel.classList.remove('open');panel.setAttribute('aria-hidden','true');openBtn.focus()}});
+const launch=document.getElementById('assistantOpen');
+if(!launch)return;
+const original=launch.innerHTML;
+let connecting=false;
+function announce(message){let node=document.getElementById('wonderhubAssistantStatus');if(!node){node=document.createElement('p');node.id='wonderhubAssistantStatus';node.setAttribute('role','status');node.style.cssText='position:fixed;right:22px;bottom:82px;z-index:60;max-width:min(360px,calc(100vw - 44px));padding:12px 15px;border-radius:12px;background:#262441;color:white;font:12px/1.5 sans-serif;box-shadow:0 8px 28px #0003';document.body.append(node)}node.textContent=message;node.hidden=false;clearTimeout(announce.timer);announce.timer=setTimeout(()=>{node.hidden=true},6500)}
+launch.addEventListener('click',async()=>{
+ if(connecting)return;
+ connecting=true;launch.disabled=true;launch.innerHTML='Connecting securely…';
+ try{
+  const response=await fetch('/api/wonderhub-session',{method:'POST',headers:{'Accept':'application/json'}});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.signedUrl)throw new Error(data.error||'The assistant is not available right now. Please try again shortly.');
+  await customElements.whenDefined('elevenlabs-convai');
+  const widget=document.getElementById('wonderhubVoice');
+  if(!widget||typeof widget.startConversation!=='function')throw new Error('The voice and chat widget did not load. Refresh the page and try again.');
+  widget.setAttribute('signed-url',data.signedUrl);
+  await widget.startConversation();
+ }catch(error){announce(error.message||'Could not connect to WonderHub. Please try again.')}
+ finally{connecting=false;launch.disabled=false;launch.innerHTML=original}
+});
 })();
