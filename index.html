@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#10152b"><meta name="description" content="WonderHub — a safe, playful place to learn, play, create and grow.">
+<meta name="theme-color" content="#10152b"><meta name="wonderhub-session-endpoint" content="https://wonderhub-secure-assistant-api.vercel.app/api/wonderhub-session"><meta name="description" content="WonderHub — a safe, playful place to learn, play, create and grow.">
 <title>WonderHub — Play, Learn & Grow</title><link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>✨</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
@@ -30,7 +30,7 @@
 <main class="content" id="mainContent">
 <section class="page active" id="page-home">
 <div class="welcome-row"><div><div class="eyebrow">YOUR DAILY DOSE OF WONDER</div><h1>Hey, <span id="welcomeName">Explorer</span> <span class="wave">✦</span></h1><p class="muted">What would you like to explore today?</p></div><div class="streak-card"><span>✧</span><div><strong id="streakCount">0 day</strong><small>your learning streak</small></div></div></div>
-<div class="hero-banner"><div class="hero-copy"><span class="tag tag-light">A WORLD OF POSSIBILITIES</span><h2>Play curious.<br><span>Think big.</span> Be you.</h2><p>Games, ideas, discoveries and little goals — all in one happy place.</p><button class="btn btn-white" data-page="discover">Explore WonderHub <b>→</b></button></div><div class="hero-art"><div class="planet planet-one">✦</div><div class="planet planet-two">☾</div><div class="hero-orbit">🚀</div><div class="hero-star s-one">✧</div><div class="hero-star s-two">✦</div></div></div>
+<div class="hero-banner"><div class="hero-copy"><span class="tag tag-light">A WORLD OF POSSIBILITIES</span><h2>Make room<br>for <span>wonder.</span></h2><p>A thoughtful space to explore ideas, build skills and make something that feels like yours.</p><button class="btn btn-white" data-page="discover">Explore the hub <b>→</b></button></div><div class="hero-art"><div class="planet planet-one">✦</div><div class="planet planet-two">☾</div><div class="hero-orbit">🚀</div><div class="hero-star s-one">✧</div><div class="hero-star s-two">✦</div></div></div>
 <div class="section-title"><div><h2>Your dashboard</h2><p class="muted">A little progress goes a long way.</p></div><button class="text-btn" data-page="goals">View goals →</button></div>
 <div class="stats-grid"><article class="stat-card"><div class="stat-icon purple">✓</div><div><strong id="completedGoals">0</strong><small>Goals completed</small></div></article><article class="stat-card"><div class="stat-icon aqua">✧</div><div><strong id="savedIdeas">0</strong><small>Saved creations</small></div></article><article class="stat-card"><div class="stat-icon yellow">⚡</div><div><strong id="quizScore">0</strong><small>Quiz points</small></div></article><article class="stat-card"><div class="stat-icon pink">♡</div><div><strong id="kindCount">0</strong><small>Kind actions</small></div></article></div>
 <div class="section-title"><div><h2>Pick your next adventure</h2><p class="muted">Choose a space and make it yours.</p></div></div><div class="quick-grid">
@@ -73,27 +73,20 @@
 <footer class="footer"><span>✦ WonderHub</span><span>Play curious. Think big. Be kind.</span><span>Made for curious minds.</span></footer>
 </main></div></div>
 <div class="assistant-launcher-wrap">
-<button class="assistant-launcher" id="assistantOpen" type="button" aria-haspopup="dialog" aria-controls="wonderAssistant">✦ <span>Ask WonderHub</span></button>
+<button class="assistant-launcher" id="assistantOpen" type="button">✦ <span>Ask WonderHub</span></button>
 </div>
-<section class="assistant-panel" id="wonderAssistant" role="dialog" aria-modal="false" aria-labelledby="assistantTitle" aria-hidden="true">
-<header class="assistant-header"><div class="assistant-avatar">✦</div><div class="assistant-heading"><strong id="assistantTitle">WonderHub Guide</strong><small>Friendly help for your next step</small></div><button class="assistant-close" id="assistantClose" type="button" aria-label="Close assistant">×</button></header>
-<div class="assistant-preview-note"><strong>Early preview</strong> · Website guide is active. Live AI and voice are not connected yet.</div>
-<div class="assistant-messages" id="assistantMessages" aria-live="polite" aria-relevant="additions">
-<div class="assistant-message assistant-bot">Hi! I'm your WonderHub Guide. I can show you around the site and share a few learning, creativity and everyday tips. What would you like help with?</div>
+
+<div class="music-widget">
+  <details>
+    <summary aria-label="Open optional Spotify focus music">♫ <span>Focus music</span><small>Spotify</small></summary>
+    <div class="music-player">
+      <div class="music-player-heading"><strong>Focus soundtrack</strong><span>Chill instrumental ambient</span></div>
+      <iframe title="Spotify Chill Instrumental Ambient Mix" src="https://open.spotify.com/embed/playlist/37i9dQZF1EIfdLDTt3VEah?utm_source=generator&theme=0" width="100%" height="152" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>
+      <p>Music is optional. Press play when you want it — it never starts automatically.</p>
+    </div>
+  </details>
 </div>
-<div class="assistant-suggestions" id="assistantSuggestions">
-<button type="button" data-prompt="Show me around WonderHub">Show me around</button>
-<button type="button" data-prompt="Help me learn something">Help me learn</button>
-<button type="button" data-prompt="Give me a creative idea">Creative idea</button>
-</div>
-<form class="assistant-compose" id="assistantForm">
-<label class="sr-only" for="assistantInput">Message WonderHub Guide</label>
-<input id="assistantInput" maxlength="500" autocomplete="off" placeholder="Ask me something..." required>
-<button type="submit" aria-label="Send message">Send</button>
-</form>
-<div class="assistant-footer"><span>Preview mode · No messages are saved</span><button type="button" id="assistantClear">Clear chat</button></div>
-</section>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="app.js"></script>
-<script src="assistant.js"></script>
+<script type="module" src="assistant.js"></script>
 </body></html>
